@@ -1,8 +1,23 @@
 import { useState, FormEvent } from 'react';
 import { motion } from 'motion/react';
-import { Check, Copy, Send } from 'lucide-react';
+import {
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  Clock,
+  Mail,
+  MapPin,
+  MessageSquare,
+  Phone,
+  Send,
+  User,
+} from 'lucide-react';
 import { ResumeData, UiCopy } from '../data/resumeData';
-import { ThinRoundedPaperPlane } from './ThinRoundedIcons';
+import {
+  FlaticonBrandsGithub,
+  FlaticonBrandsLinkedinCircle,
+  ThinRoundedPaperPlane,
+} from './ThinRoundedIcons';
 
 interface EducationAndContactProps {
   data: ResumeData;
@@ -10,7 +25,6 @@ interface EducationAndContactProps {
 }
 
 export function EducationAndContact({ data, copy }: EducationAndContactProps) {
-  const [copied, setCopied] = useState(false);
   const [senderName, setSenderName] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -18,16 +32,6 @@ export function EducationAndContact({ data, copy }: EducationAndContactProps) {
   const [error, setError] = useState('');
 
   const c = copy.contactSection;
-
-  const handleCopyEmail = async () => {
-    try {
-      await navigator.clipboard.writeText(data.email);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -37,6 +41,10 @@ export function EducationAndContact({ data, copy }: EducationAndContactProps) {
     }
     setError('');
     setSubmitted(true);
+  };
+
+  const handleScrollTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -63,68 +71,83 @@ export function EducationAndContact({ data, copy }: EducationAndContactProps) {
                 {c.lead}
               </p>
 
+              {/* Contact Channels with Centered Circular Box Backgrounds */}
               <div className="mt-8 pt-6 border-t border-[#E3DFEC] dark:border-[#282438] space-y-4">
-                <div>
-                  <span className="block text-xs text-[#716B82] dark:text-[#A6A0BA] mb-1">
-                    {c.emailLabel}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-3">
+                {/* Direct Email */}
+                <div className="flex items-center gap-3.5">
+                  <div className="w-10 h-10 rounded-full bg-[#EFEDF5] dark:bg-[#1A1726] border border-[#E3DFEC] dark:border-[#282438] text-[#5B2C8E] dark:text-[#C09BFF] flex items-center justify-center shrink-0">
+                    <Mail className="w-4 h-4" strokeWidth={1.8} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-xs text-[#716B82] dark:text-[#A6A0BA] mb-0.5">
+                      {c.emailLabel}
+                    </span>
                     <a
                       href={`mailto:${data.email}`}
-                      className="text-base font-medium text-[#12101B] dark:text-[#F6F4FA] hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors"
+                      className="text-base font-medium text-[#12101B] dark:text-[#F6F4FA] hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors break-all"
                     >
                       {data.email}
                     </a>
-                    <button
-                      type="button"
-                      onClick={handleCopyEmail}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#534E63] dark:text-[#A6A0BA] hover:text-[#12101B] dark:hover:text-[#F6F4FA] bg-[#F7F6FA] dark:bg-[#1A1726] border border-[#E3DFEC] dark:border-[#282438] rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E]"
-                    >
-                      {copied ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-[#5B2C8E] dark:text-[#C09BFF]" />
-                          <span className="text-[#5B2C8E] dark:text-[#C09BFF]">{c.copied}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>{c.copy}</span>
-                        </>
-                      )}
-                    </button>
                   </div>
                 </div>
 
+                {/* Direct Phone */}
                 {data.phone && (
-                  <div>
-                    <span className="block text-xs text-[#716B82] dark:text-[#A6A0BA] mb-1">
-                      {c.phoneLabel}
-                    </span>
-                    <a
-                      href={`tel:${data.phone.replace(/\s+/g, '')}`}
-                      className="text-sm font-mono tabular-nums font-medium text-[#12101B] dark:text-[#F6F4FA] hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors"
-                    >
-                      {data.phone}
-                    </a>
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-full bg-[#EFEDF5] dark:bg-[#1A1726] border border-[#E3DFEC] dark:border-[#282438] text-[#5B2C8E] dark:text-[#C09BFF] flex items-center justify-center shrink-0">
+                      <Phone className="w-4 h-4" strokeWidth={1.8} />
+                    </div>
+                    <div>
+                      <span className="block text-xs text-[#716B82] dark:text-[#A6A0BA] mb-0.5">
+                        {c.phoneLabel}
+                      </span>
+                      <a
+                        href={`tel:${data.phone.replace(/\s+/g, '')}`}
+                        className="text-sm font-mono tabular-nums font-medium text-[#12101B] dark:text-[#F6F4FA] hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors"
+                      >
+                        {data.phone}
+                      </a>
+                    </div>
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-6 pt-2 text-sm font-medium text-[#534E63] dark:text-[#A6A0BA]">
+                {/* Location */}
+                <div className="flex items-center gap-3.5">
+                  <div className="w-10 h-10 rounded-full bg-[#EFEDF5] dark:bg-[#1A1726] border border-[#E3DFEC] dark:border-[#282438] text-[#5B2C8E] dark:text-[#C09BFF] flex items-center justify-center shrink-0">
+                    <MapPin className="w-4 h-4" strokeWidth={1.8} />
+                  </div>
+                  <div>
+                    <span className="block text-xs text-[#716B82] dark:text-[#A6A0BA] mb-0.5">
+                      Location
+                    </span>
+                    <span className="text-sm font-medium text-[#12101B] dark:text-[#F6F4FA]">
+                      {data.location}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Social Profiles without redundant circle background, using filled circular Flaticon brand marks */}
+                <div className="pt-4 border-t border-[#E3DFEC] dark:border-[#282438] flex flex-wrap items-center gap-5 text-sm font-medium">
                   <a
                     href={data.githubUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors"
+                    className="group inline-flex items-center gap-2.5 text-[#534E63] dark:text-[#A6A0BA] hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors whitespace-nowrap shrink-0"
                   >
-                    GitHub
+                    <FlaticonBrandsGithub className="w-5 h-5 text-[#5B2C8E] dark:text-[#C09BFF] group-hover:scale-110 transition-transform duration-150 shrink-0" />
+                    <span>GitHub</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
                   </a>
+
                   <a
                     href={data.linkedinUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors"
+                    className="group inline-flex items-center gap-2.5 text-[#534E63] dark:text-[#A6A0BA] hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors whitespace-nowrap shrink-0"
                   >
-                    LinkedIn
+                    <FlaticonBrandsLinkedinCircle className="w-5 h-5 text-[#5B2C8E] dark:text-[#C09BFF] group-hover:scale-110 transition-transform duration-150 shrink-0" />
+                    <span>LinkedIn</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
                   </a>
                 </div>
               </div>
@@ -139,8 +162,8 @@ export function EducationAndContact({ data, copy }: EducationAndContactProps) {
                     animate={{ opacity: 1, y: 0 }}
                     className="py-10 text-center space-y-3"
                   >
-                    <div className="w-10 h-10 mx-auto rounded-full bg-[#5B2C8E]/10 dark:bg-[#C09BFF]/15 text-[#5B2C8E] dark:text-[#C09BFF] flex items-center justify-center">
-                      <Check className="w-5 h-5" />
+                    <div className="w-12 h-12 mx-auto rounded-full bg-[#5B2C8E]/10 dark:bg-[#C09BFF]/15 text-[#5B2C8E] dark:text-[#C09BFF] flex items-center justify-center">
+                      <Check className="w-6 h-6" />
                     </div>
                     <h3 className="font-display text-xl font-semibold text-[#12101B] dark:text-[#F6F4FA]">
                       {c.sentTitle} {data.name}
@@ -161,9 +184,10 @@ export function EducationAndContact({ data, copy }: EducationAndContactProps) {
                         setSubmitted(false);
                         setMessage('');
                       }}
-                      className="mt-4 inline-flex items-center px-4 py-2 text-xs font-medium text-[#12101B] dark:text-[#F6F4FA] bg-[#FFFFFF] dark:bg-[#13111C] border border-[#E3DFEC] dark:border-[#282438] rounded-lg hover:bg-[#EFEDF5] dark:hover:bg-[#262136] transition-colors"
+                      className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-[#12101B] dark:text-[#F6F4FA] bg-[#FFFFFF] dark:bg-[#13111C] border border-[#E3DFEC] dark:border-[#282438] rounded-lg hover:bg-[#EFEDF5] dark:hover:bg-[#262136] transition-colors"
                     >
-                      {c.sendAnother}
+                      <Send className="w-3.5 h-3.5 text-[#5B2C8E] dark:text-[#C09BFF]" />
+                      <span>{c.sendAnother}</span>
                     </button>
                   </motion.div>
                 ) : (
@@ -172,9 +196,10 @@ export function EducationAndContact({ data, copy }: EducationAndContactProps) {
                       <div>
                         <label
                           htmlFor="contact-name"
-                          className="block text-xs font-medium text-[#12101B] dark:text-[#F6F4FA] mb-2"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#12101B] dark:text-[#F6F4FA] mb-2"
                         >
-                          {c.formName}
+                          <User className="w-3.5 h-3.5 text-[#5B2C8E] dark:text-[#C09BFF]" strokeWidth={1.6} />
+                          <span>{c.formName}</span>
                         </label>
                         <input
                           id="contact-name"
@@ -188,9 +213,10 @@ export function EducationAndContact({ data, copy }: EducationAndContactProps) {
                       <div>
                         <label
                           htmlFor="contact-email"
-                          className="block text-xs font-medium text-[#12101B] dark:text-[#F6F4FA] mb-2"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#12101B] dark:text-[#F6F4FA] mb-2"
                         >
-                          {c.formEmail}
+                          <Mail className="w-3.5 h-3.5 text-[#5B2C8E] dark:text-[#C09BFF]" strokeWidth={1.6} />
+                          <span>{c.formEmail}</span>
                         </label>
                         <input
                           id="contact-email"
@@ -206,9 +232,10 @@ export function EducationAndContact({ data, copy }: EducationAndContactProps) {
                     <div>
                       <label
                         htmlFor="contact-message"
-                        className="block text-xs font-medium text-[#12101B] dark:text-[#F6F4FA] mb-2"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#12101B] dark:text-[#F6F4FA] mb-2"
                       >
-                        {c.formMessage}
+                        <MessageSquare className="w-3.5 h-3.5 text-[#5B2C8E] dark:text-[#C09BFF]" strokeWidth={1.6} />
+                        <span>{c.formMessage}</span>
                       </label>
                       <textarea
                         id="contact-message"
@@ -222,9 +249,10 @@ export function EducationAndContact({ data, copy }: EducationAndContactProps) {
 
                     {error && <p className="text-xs text-red-600 dark:text-red-400 font-medium">{error}</p>}
 
-                    <div className="flex items-center justify-between gap-4 pt-1">
-                      <span className="text-xs text-[#716B82] dark:text-[#A6A0BA]">
-                        {c.responseSla}
+                    <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                      <span className="inline-flex items-center gap-1.5 text-xs text-[#716B82] dark:text-[#A6A0BA]">
+                        <Clock className="w-3.5 h-3.5 text-[#5B2C8E] dark:text-[#C09BFF] shrink-0" strokeWidth={1.6} />
+                        <span>{c.responseSla}</span>
                       </span>
                       <button
                         type="submit"
@@ -244,30 +272,74 @@ export function EducationAndContact({ data, copy }: EducationAndContactProps) {
 
       {/* Quiet Editorial Footer */}
       <footer className="py-10 bg-[#F7F6FA] dark:bg-[#0B0A10] no-print">
-        <div className="max-w-[1200px] mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#716B82] dark:text-[#A6A0BA]">
-          <div>
-            <span>© {new Date().getFullYear()} {data.name}</span>
-            <span aria-hidden="true" className="mx-2">·</span>
-            <span>{data.location}</span>
+        <div className="max-w-[1200px] mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-5 text-xs text-[#716B82] dark:text-[#A6A0BA]">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-1.5">
+            <span className="font-medium text-[#12101B] dark:text-[#F6F4FA]">
+              © {new Date().getFullYear()} {data.name}
+            </span>
+            <span aria-hidden="true" className="text-[#CFC8DF] dark:text-[#3E3854]">
+              ·
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#5B2C8E] dark:text-[#C09BFF] shrink-0" strokeWidth={1.6} />
+              <span>{data.location}</span>
+            </span>
           </div>
 
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <a
+              href={`mailto:${data.email}`}
+              aria-label={data.email}
+              className="inline-flex items-center gap-1.5 hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors font-medium whitespace-nowrap shrink-0"
+            >
+              <div className="w-6 h-6 rounded-full bg-[#EFEDF5] dark:bg-[#1A1726] border border-[#E3DFEC] dark:border-[#282438] flex items-center justify-center shrink-0">
+                <Mail className="w-3 h-3 text-[#5B2C8E] dark:text-[#C09BFF]" strokeWidth={1.6} />
+              </div>
+              <span>Email</span>
+            </a>
+
+            {data.phone && (
+              <a
+                href={`tel:${data.phone.replace(/\s+/g, '')}`}
+                aria-label={data.phone}
+                className="inline-flex items-center gap-1.5 hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors font-mono tabular-nums font-medium whitespace-nowrap shrink-0"
+              >
+                <div className="w-6 h-6 rounded-full bg-[#EFEDF5] dark:bg-[#1A1726] border border-[#E3DFEC] dark:border-[#282438] flex items-center justify-center shrink-0">
+                  <Phone className="w-3 h-3 text-[#5B2C8E] dark:text-[#C09BFF]" strokeWidth={1.6} />
+                </div>
+                <span className="hidden md:inline">{data.phone}</span>
+              </a>
+            )}
+
             <a
               href={data.githubUrl}
               target="_blank"
               rel="noreferrer"
-              className="hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors font-medium"
+              className="inline-flex items-center gap-1.5 hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors font-medium whitespace-nowrap shrink-0"
             >
-              GitHub
+              <FlaticonBrandsGithub className="w-4 h-4 text-[#5B2C8E] dark:text-[#C09BFF] shrink-0" />
+              <span>GitHub</span>
             </a>
+
             <a
               href={data.linkedinUrl}
               target="_blank"
               rel="noreferrer"
-              className="hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors font-medium"
+              className="inline-flex items-center gap-1.5 hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors font-medium whitespace-nowrap shrink-0"
             >
-              LinkedIn
+              <FlaticonBrandsLinkedinCircle className="w-4 h-4 text-[#5B2C8E] dark:text-[#C09BFF] shrink-0" />
+              <span>LinkedIn</span>
             </a>
+
+            <button
+              type="button"
+              onClick={handleScrollTop}
+              aria-label="Scroll to top"
+              title="Scroll to top"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#FFFFFF] dark:bg-[#13111C] border border-[#E3DFEC] dark:border-[#282438] text-[#534E63] dark:text-[#A6A0BA] hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] hover:border-[#5B2C8E]/40 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E]"
+            >
+              <ArrowUp className="w-3.5 h-3.5" strokeWidth={1.7} />
+            </button>
           </div>
         </div>
       </footer>
