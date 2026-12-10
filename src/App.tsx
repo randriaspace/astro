@@ -78,6 +78,16 @@ function upsertMetaTag(
 export default function App() {
   const { activeSection, navigateToSection } = useActiveSection();
 
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch {
+      // Ignore storage access issues
+    }
+    return 'dark';
+  });
+
   const [locale, setLocale] = useState<Locale>(() => {
     const queryLang = new URLSearchParams(window.location.search).get('lang');
     if (queryLang === 'fr' || queryLang === 'en') return queryLang;
@@ -92,13 +102,13 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.add('dark');
+    root.classList.toggle('dark', theme === 'dark');
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {
       // Ignore storage errors
     }
-  }, []);
+  }, [theme]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -148,7 +158,10 @@ export default function App() {
           onNavigate={navigateToSection}
           locale={locale}
           onChangeLocale={setLocale}
-          theme="dark"
+          theme={theme}
+          onToggleTheme={() =>
+            setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))
+          }
         />
         <ScrollSectionRail
           copy={copy.rail}

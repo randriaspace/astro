@@ -165,12 +165,12 @@ export function Navbar({
                 theme === 'dark' ? copy.controls.switchToLight : copy.controls.switchToDark
               }
               title={theme === 'dark' ? copy.controls.switchToLight : copy.controls.switchToDark}
-              className="inline-flex items-center justify-center p-1 text-[#534E63] dark:text-[#A6A0BA] hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E] rounded-sm"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#E3DFEC] dark:border-[#282438] bg-[#FFFFFF]/80 dark:bg-[#1A1726]/80 text-[#534E63] dark:text-[#A6A0BA] hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] hover:border-[#5B2C8E]/40 dark:hover:border-[#C09BFF]/40 transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E]"
             >
               {theme === 'dark' ? (
-                <Sun className="w-4 h-4" strokeWidth={1.6} />
+                <Sun className="w-4 h-4 text-[#C09BFF]" strokeWidth={1.8} />
               ) : (
-                <Moon className="w-4 h-4" strokeWidth={1.6} />
+                <Moon className="w-4 h-4 text-[#5B2C8E]" strokeWidth={1.8} />
               )}
             </button>
           )}
@@ -242,6 +242,29 @@ export function Navbar({
               >
                 {copy.nav.cta}
               </a>
+
+              {onToggleTheme && (
+                <div className="pt-3 mt-2 border-t border-[#E3DFEC] dark:border-[#282438] flex items-center justify-between">
+                  <span className="text-xs text-[#716B82] dark:text-[#A6A0BA]">Theme</span>
+                  <button
+                    type="button"
+                    onClick={onToggleTheme}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E3DFEC] dark:border-[#282438] bg-[#F7F6FA] dark:bg-[#1A1726] text-[#12101B] dark:text-[#F6F4FA] hover:border-[#5B2C8E]/40 transition-colors"
+                  >
+                    {theme === 'dark' ? (
+                      <>
+                        <Sun className="w-3.5 h-3.5 text-[#C09BFF]" />
+                        <span>{copy.controls.switchToLight}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Moon className="w-3.5 h-3.5 text-[#5B2C8E]" />
+                        <span>{copy.controls.switchToDark}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
             </nav>
           </motion.div>
         )}
