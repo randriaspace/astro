@@ -11,8 +11,8 @@ interface NavbarProps {
   onNavigate: (id: PageSectionId) => void;
   locale: Locale;
   onChangeLocale: (locale: Locale) => void;
-  theme: 'light' | 'dark';
-  onToggleTheme: () => void;
+  theme?: 'light' | 'dark';
+  onToggleTheme?: () => void;
 }
 
 function MinimalistLogo({ name }: { name: string }) {
@@ -157,21 +157,23 @@ export function Navbar({
             <span>{locale.toUpperCase()}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={
-              theme === 'dark' ? copy.controls.switchToLight : copy.controls.switchToDark
-            }
-            title={theme === 'dark' ? copy.controls.switchToLight : copy.controls.switchToDark}
-            className="inline-flex items-center justify-center p-1 text-[#534E63] dark:text-[#A6A0BA] hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E] rounded-sm"
-          >
-            {theme === 'dark' ? (
-              <Sun className="w-4 h-4" strokeWidth={1.6} />
-            ) : (
-              <Moon className="w-4 h-4" strokeWidth={1.6} />
-            )}
-          </button>
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={
+                theme === 'dark' ? copy.controls.switchToLight : copy.controls.switchToDark
+              }
+              title={theme === 'dark' ? copy.controls.switchToLight : copy.controls.switchToDark}
+              className="inline-flex items-center justify-center p-1 text-[#534E63] dark:text-[#A6A0BA] hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E] rounded-sm"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4" strokeWidth={1.6} />
+              ) : (
+                <Moon className="w-4 h-4" strokeWidth={1.6} />
+              )}
+            </button>
+          )}
 
           <a
             href="/contact"

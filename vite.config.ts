@@ -84,6 +84,42 @@ export default defineConfig(() => {
           }
         },
       },
+      // Generates static HTML entry points and 404.html in dist/ so that typing
+      // sub-routes like /education or reloading on any route never triggers a 404
+      // on Vercel, Netlify, GitHub Pages, or any static hosting provider.
+      {
+        name: 'spa-routes-prerender',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) return;
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const indexHtmlPath = path.join(distDir, 'index.html');
+          if (!fs.existsSync(indexHtmlPath)) return;
+
+          const htmlContent = fs.readFileSync(indexHtmlPath, 'utf8');
+
+          // 1. Generate 404.html so static hosts automatically fallback to the SPA
+          fs.writeFileSync(path.join(distDir, '404.html'), htmlContent, 'utf8');
+
+          // 2. Pre-generate sub-routes so /education, /leadership, etc. load directly with 200 OK
+          const routes = [
+            'education',
+            'leadership',
+            'research',
+            'skills',
+            'experience',
+            'contact',
+          ];
+
+          for (const route of routes) {
+            const routeDir = path.join(distDir, route);
+            if (!fs.existsSync(routeDir)) {
+              fs.mkdirSync(routeDir, { recursive: true });
+            }
+            fs.writeFileSync(path.join(routeDir, 'index.html'), htmlContent, 'utf8');
+          }
+        },
+      },
     ],
     resolve: {
       alias: {
