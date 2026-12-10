@@ -4,11 +4,68 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+const DEFAULT_ORIGIN =
+  'https://ais-pre-47vpnktklw5v2krpuhcdm7-459031263726.europe-west2.run.app';
+
+function resolveDeploymentOrigin(): string {
+  const custom = process.env.VITE_SITE_URL?.trim();
+  if (custom) {
+    const withProtocol = /^https?:\/\//i.test(custom)
+      ? custom
+      : `https://${custom}`;
+    return withProtocol.replace(/\/+$/, '');
+  }
+
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercelProd) {
+    return `https://${vercelProd.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`;
+  }
+
+  const vercelUrl = process.env.VERCEL_URL?.trim();
+  if (vercelUrl) {
+    return `https://${vercelUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`;
+  }
+
+  return DEFAULT_ORIGIN;
+}
+
 export default defineConfig(() => {
+  const deploymentOrigin = resolveDeploymentOrigin();
+
   return {
     plugins: [
       react(),
       tailwindcss(),
+      // Updates canonical, OpenGraph, Twitter, JSON-LD, sitemap.xml, and robots.txt
+      // automatically for Vercel or custom domain builds.
+      {
+        name: 'sync-deployment-origin',
+        transformIndexHtml(html: string): string {
+          if (deploymentOrigin === DEFAULT_ORIGIN) {
+            return html;
+          }
+          return html.split(DEFAULT_ORIGIN).join(deploymentOrigin);
+        },
+        closeBundle(error?: Error): void {
+          if (error || deploymentOrigin === DEFAULT_ORIGIN) {
+            return;
+          }
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          for (const fileName of ['sitemap.xml', 'robots.txt']) {
+            const targetFile = path.join(distDir, fileName);
+            if (fs.existsSync(targetFile)) {
+              const raw = fs.readFileSync(targetFile, 'utf8');
+              if (raw.includes(DEFAULT_ORIGIN)) {
+                fs.writeFileSync(
+                  targetFile,
+                  raw.split(DEFAULT_ORIGIN).join(deploymentOrigin),
+                  'utf8'
+                );
+              }
+            }
+          }
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -19,8 +76,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -30,7 +87,7 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {
