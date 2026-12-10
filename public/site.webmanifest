@@ -1,0 +1,16 @@
+{
+  "name": "Herman Randriamanantena — Astrophysics & Space Science",
+  "short_name": "H. Randriamanantena",
+  "description": "Astrophysics & Data Science researcher at the University of Antananarivo, AstroXplore creator, SGAC NPOC Madagascar, IAAC Ambassador, and MASS Coordinator.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F6FA",
+  "theme_color": "#5B2C8E",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

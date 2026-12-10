@@ -1,0 +1,6 @@
+{
+  "name": "Alex Mercer — Interactive Scroll Resume",
+  "description": "Minimalist scroll-driven personal website and interactive resume built with React, Tailwind CSS, and Framer Motion.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
