@@ -17,33 +17,11 @@ interface NavbarProps {
 
 function MinimalistLogo({ name }: { name: string }) {
   return (
-    <svg
-      width="32"
-      height="32"
-      viewBox="0 0 32 32"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      role="img"
-      aria-label={name}
-      className="shrink-0 text-[#12101B] dark:text-[#F6F4FA]"
-    >
-      {/* Flat minimalist orbital ring & geometric H-monogram */}
-      <circle
-        cx="16"
-        cy="16"
-        r="13.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeOpacity="0.22"
-      />
-      <path
-        d="M11 10.5V21.5M21 10.5V21.5M11 16H21"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="square"
-      />
-      <circle cx="25.5" cy="6.5" r="2.25" className="fill-[#5B2C8E] dark:fill-[#C09BFF]" />
-    </svg>
+    <img
+      src="/assets/logo-width.svg"
+      alt={name}
+      className="h-9 w-auto shrink-0"
+    />
   );
 }
 
