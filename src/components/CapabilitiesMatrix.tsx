@@ -5,7 +5,6 @@ import {
   ThinRoundedCpu,
   ThinRoundedSparkles,
   ThinRoundedTelescope,
-  ThinRoundedUsers,
 } from './ThinRoundedIcons';
 
 interface CapabilitiesMatrixProps {
