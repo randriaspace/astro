@@ -5,9 +5,10 @@ import {
   useScroll,
   useTransform,
   useSpring,
-  PanInfo,
+  useReducedMotion,
+  useMotionValue,
 } from 'motion/react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Sparkles, X } from 'lucide-react';
 import { ProjectItem, UiCopy } from '../data/resumeData';
 import { ThinRoundedTelescope } from './ThinRoundedIcons';
 
@@ -16,94 +17,99 @@ interface SelectedWorksProps {
   copy: UiCopy['worksSection'];
 }
 
-const mediaSlideVariants = {
-  enter: (direction: number) => ({
-    opacity: 0,
-    x: direction >= 0 ? 36 : -36,
-    scale: 1.04,
-  }),
-  center: {
-    opacity: 1,
-    x: 0,
-    scale: 1,
-  },
-  exit: (direction: number) => ({
-    opacity: 0,
-    x: direction >= 0 ? -36 : 36,
-    scale: 0.98,
-  }),
-};
-
-const contentSlideVariants = {
-  enter: (direction: number) => ({
-    opacity: 0,
-    x: direction >= 0 ? 22 : -22,
-  }),
-  center: {
-    opacity: 1,
-    x: 0,
-  },
-  exit: (direction: number) => ({
-    opacity: 0,
-    x: direction >= 0 ? -22 : 22,
-  }),
-};
-
 export function SelectedWorks({ projects, copy }: SelectedWorksProps) {
-  const stageRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLElement>(null);
+  const shouldReduceMotion = useReducedMotion();
+
   const [activeIndex, setActiveIndex] = useState(0);
-  const [direction, setDirection] = useState(1);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   const totalSlides = projects.length;
-  const safeIndex = totalSlides > 0 ? activeIndex % totalSlides : 0;
-  const activeProject = projects[safeIndex] ?? projects[0];
 
+  // Track natural scroll progress across the 300vh container
   const { scrollYProgress } = useScroll({
-    target: stageRef,
-    offset: ['start end', 'end start'],
+    target: containerRef,
+    offset: ['start start', 'end end'],
   });
-  const mediaParallaxY = useTransform(scrollYProgress, [0, 1], [-18, 18]);
 
-  const progressRatio = totalSlides > 0 ? (safeIndex + 1) / totalSlides : 1;
-  const progressSpring = useSpring(progressRatio, {
-    stiffness: 240,
-    damping: 30,
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 95,
+    damping: 26,
     restDelta: 0.001,
   });
 
-  useEffect(() => {
-    progressSpring.set(progressRatio);
-  }, [progressRatio, progressSpring]);
+  // Calculate the continuous active fractional slide index (0 to totalSlides - 1)
+  const [currentSlideFraction, setCurrentSlideFraction] = useState(0);
 
-  const goToSlide = useCallback(
-    (nextIdx: number, dirOverride?: number) => {
-      if (totalSlides <= 1) return;
-      const wrapped = (nextIdx + totalSlides) % totalSlides;
-      setDirection(dirOverride ?? (wrapped >= safeIndex ? 1 : -1));
-      setActiveIndex(wrapped);
+  useEffect(() => {
+    return smoothProgress.on('change', (val) => {
+      const fraction = Math.max(0, Math.min(totalSlides - 1, val * (totalSlides - 1)));
+      setCurrentSlideFraction(fraction);
+      const rounded = Math.round(fraction);
+      setActiveIndex(rounded);
+    });
+  }, [smoothProgress, totalSlides]);
+
+  // Interactive 3D Cursor Tilt on active card
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+
+  const springTiltX = useSpring(mouseY, { stiffness: 160, damping: 20 });
+  const springTiltY = useSpring(mouseX, { stiffness: 160, damping: 20 });
+
+  const cardRotateX = useTransform(springTiltX, [-0.5, 0.5], [6, -6]);
+  const cardRotateY = useTransform(springTiltY, [-0.5, 0.5], [-6, 6]);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (shouldReduceMotion) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    mouseX.set(x);
+    mouseY.set(y);
+  };
+
+  const handleMouseLeave = () => {
+    mouseX.set(0);
+    mouseY.set(0);
+  };
+
+  // Smooth-scroll navigation when clicking slide buttons or arrows
+  const scrollToSlide = useCallback(
+    (targetIdx: number) => {
+      if (!containerRef.current || totalSlides <= 1) return;
+      const targetClamped = Math.max(0, Math.min(totalSlides - 1, targetIdx));
+      const containerRect = containerRef.current.getBoundingClientRect();
+      const currentScrollY = window.scrollY;
+      const containerTop = currentScrollY + containerRect.top;
+      const scrollableDistance = containerRect.height - window.innerHeight;
+
+      if (scrollableDistance <= 0) {
+        setActiveIndex(targetClamped);
+        return;
+      }
+
+      const targetScrollY =
+        containerTop + (targetClamped / (totalSlides - 1)) * scrollableDistance;
+
+      window.scrollTo({
+        top: targetScrollY,
+        behavior: 'smooth',
+      });
     },
-    [totalSlides, safeIndex]
+    [totalSlides]
   );
 
   const handleNext = useCallback(() => {
-    goToSlide(safeIndex + 1, 1);
-  }, [goToSlide, safeIndex]);
+    scrollToSlide(activeIndex + 1);
+  }, [activeIndex, scrollToSlide]);
 
   const handlePrev = useCallback(() => {
-    goToSlide(safeIndex - 1, -1);
-  }, [goToSlide, safeIndex]);
+    scrollToSlide(activeIndex - 1);
+  }, [activeIndex, scrollToSlide]);
 
-  const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    if (totalSlides <= 1) return;
-    if (info.offset.x < -55 || info.velocity.x < -300) {
-      handleNext();
-    } else if (info.offset.x > 55 || info.velocity.x > 300) {
-      handlePrev();
-    }
-  };
-
+  // Keyboard navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && selectedProject) {
@@ -115,276 +121,316 @@ export function SelectedWorks({ projects, copy }: SelectedWorksProps) {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-      if (e.key === 'ArrowRight') {
-        handleNext();
-      } else if (e.key === 'ArrowLeft') {
-        handlePrev();
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        if (activeIndex < totalSlides - 1) {
+          e.preventDefault();
+          handleNext();
+        }
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        if (activeIndex > 0) {
+          e.preventDefault();
+          handlePrev();
+        }
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedProject, totalSlides, handleNext, handlePrev]);
+  }, [selectedProject, totalSlides, activeIndex, handleNext, handlePrev]);
 
-  if (!activeProject) return null;
+  if (projects.length === 0) return null;
 
   return (
     <section
       id="works"
-      className="py-20 md:py-28 border-b border-[#E3DFEC] dark:border-[#282438] bg-[#F7F6FA] dark:bg-[#0B0A10] scroll-mt-16"
+      ref={containerRef}
+      className="relative min-h-[100vh] lg:min-h-[280vh] border-b border-[#E3DFEC] dark:border-[#282438] bg-[#F7F6FA] dark:bg-[#0B0A10] scroll-mt-16"
     >
-      <div className="max-w-[1200px] mx-auto px-6">
-        <div className="max-w-2xl mb-12 md:mb-14">
-          <p className="font-hand text-xl sm:text-2xl font-semibold text-[#5B2C8E] dark:text-[#C09BFF] mb-2 inline-flex items-center gap-2">
-            <ThinRoundedTelescope className="w-5 h-5 shrink-0" />
-            <span>{copy.kicker}</span>
-          </p>
-          <h2
-            className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#12101B] dark:text-[#F6F4FA]"
-            style={{ textWrap: 'balance' }}
-          >
-            {copy.heading}
-          </h2>
-        </div>
+      {/* Sticky Viewport Stage for 3D Scrolling Slide Experience */}
+      <div className="lg:sticky lg:top-20 h-auto lg:h-[calc(100vh-5rem)] max-h-[920px] flex flex-col justify-between py-12 md:py-16 overflow-hidden">
+        <div className="max-w-[1200px] mx-auto px-6 w-full">
+          {/* Section Header */}
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 lg:mb-10">
+            <div className="max-w-xl">
+              <p className="font-hand text-xl sm:text-2xl font-semibold text-[#5B2C8E] dark:text-[#C09BFF] mb-1.5 inline-flex items-center gap-2">
+                <ThinRoundedTelescope className="w-5 h-5 shrink-0" />
+                <span>{copy.kicker}</span>
+              </p>
+              <h2
+                className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#12101B] dark:text-[#F6F4FA]"
+                style={{ textWrap: 'balance' }}
+              >
+                {copy.heading}
+              </h2>
+            </div>
 
-        {/* Immersive Split Spotlight Slide Stage */}
-        <motion.div
-          ref={stageRef}
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-60px' }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="bg-[#FFFFFF] dark:bg-[#13111C] border border-[#E3DFEC] dark:border-[#282438] rounded-2xl overflow-hidden"
-          role="region"
-          aria-roledescription="carousel"
-          aria-label={copy.slideNavLabel}
-        >
-          {/* Top Progress Bar */}
-          <div className="h-[3px] w-full bg-[#EFEDF5] dark:bg-[#1A1726]">
-            <motion.div
-              style={{ scaleX: progressSpring, transformOrigin: '0% 50%' }}
-              className="h-full bg-[#5B2C8E] dark:bg-[#9D6BFF]"
-            />
+            {/* Interactive 3D Spatial Badge */}
+            <div className="hidden lg:flex items-center gap-3 text-xs font-mono text-[#534E63] dark:text-[#A6A0BA]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EFEDF5] dark:bg-[#1A1726] border border-[#E3DFEC] dark:border-[#282438]">
+                <Sparkles className="w-3.5 h-3.5 text-[#5B2C8E] dark:text-[#C09BFF]" />
+                <span>Scroll to glide 3D space</span>
+              </span>
+            </div>
           </div>
 
-          <motion.div
-            drag={totalSlides > 1 ? 'x' : false}
-            dragConstraints={{ left: 0, right: 0 }}
-            dragElastic={0.1}
-            onDragEnd={handleDragEnd}
-            className="grid grid-cols-1 lg:grid-cols-12 items-stretch"
+          {/* 3D Perspective Stage Container */}
+          <div
+            onMouseMove={handleMouseMove}
+            onMouseLeave={handleMouseLeave}
+            style={{ perspective: 1200 }}
+            className="relative w-full min-h-[500px] lg:min-h-[520px] flex items-center justify-center"
           >
-            {/* Left Visual Frame with Scroll Parallax */}
-            <div className="lg:col-span-6 relative overflow-hidden bg-[#EFEDF5] dark:bg-[#1A1726] border-b lg:border-b-0 lg:border-r border-[#E3DFEC] dark:border-[#282438] min-h-[280px] sm:min-h-[360px] lg:min-h-[470px]">
-              <AnimatePresence mode="wait" custom={direction}>
-                <motion.button
-                  key={activeProject.id}
-                  type="button"
-                  custom={direction}
-                  variants={mediaSlideVariants}
-                  initial="enter"
-                  animate="center"
-                  exit="exit"
-                  transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
-                  onClick={() => setSelectedProject(activeProject)}
-                  className="group relative w-full h-full min-h-[280px] sm:min-h-[360px] lg:min-h-[470px] block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#5B2C8E]"
-                >
+            {/* Ambient Cosmic Violet Back-Glow */}
+            <div
+              className="absolute -inset-4 bg-gradient-to-r from-[#5B2C8E]/15 via-[#C09BFF]/10 to-[#5B2C8E]/15 dark:from-[#9D6BFF]/15 dark:via-[#5B2C8E]/10 dark:to-[#9D6BFF]/15 rounded-3xl blur-2xl opacity-60 pointer-events-none transition-opacity duration-300"
+              aria-hidden="true"
+            />
+
+            {/* 3D Slide Deck */}
+            <div className="relative w-full h-full [transform-style:preserve-3d]">
+              {projects.map((project, idx) => {
+                const delta = idx - currentSlideFraction;
+                const isCurrent = Math.abs(delta) < 0.55;
+
+                // 3D Transforms based on scroll distance from card
+                let translateX = delta * 72; // percentages
+                let translateZ = -Math.abs(delta) * 140; // depth recessed back
+                let rotateY = shouldReduceMotion ? 0 : delta * -16; // orbital angle
+                let scale = Math.max(0.86, 1 - Math.abs(delta) * 0.12);
+                let opacity = Math.max(0, 1 - Math.abs(delta) * 1.05);
+
+                if (shouldReduceMotion) {
+                  translateX = delta * 100;
+                  translateZ = 0;
+                  rotateY = 0;
+                  scale = 1;
+                  opacity = isCurrent ? 1 : 0;
+                }
+
+                const zIndex = isCurrent ? 30 : Math.round(20 - Math.abs(delta) * 10);
+
+                return (
                   <motion.div
-                    style={{ y: mediaParallaxY }}
-                    className="absolute inset-0 scale-[1.08] will-change-transform"
+                    key={project.id}
+                    style={{
+                      transformStyle: 'preserve-3d',
+                      zIndex,
+                    }}
+                    animate={{
+                      x: `${translateX}%`,
+                      z: translateZ,
+                      rotateY: rotateY,
+                      scale: scale,
+                      opacity: opacity,
+                    }}
+                    transition={{
+                      type: 'spring',
+                      stiffness: 110,
+                      damping: 24,
+                      restDelta: 0.001,
+                    }}
+                    className={`absolute inset-0 w-full h-full rounded-2xl overflow-hidden transition-shadow duration-300 ${
+                      isCurrent
+                        ? 'pointer-events-auto shadow-2xl dark:shadow-[#5B2C8E]/10'
+                        : 'pointer-events-none select-none'
+                    }`}
                   >
-                    {!brokenImages[activeProject.id] ? (
-                      <img
-                        src={activeProject.imageUrl}
-                        alt={activeProject.imageAlt}
-                        referrerPolicy="no-referrer"
-                        onError={() =>
-                          setBrokenImages((prev) => ({
-                            ...prev,
-                            [activeProject.id]: true,
-                          }))
-                        }
-                        className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-gradient-to-br from-[#EFEDF5] to-[#E3DFEC] dark:from-[#1A1726] dark:to-[#282438] text-center">
-                        <span className="font-display text-xl font-semibold text-[#12101B] dark:text-[#F6F4FA]">
-                          {activeProject.title}
-                        </span>
-                        <span className="mt-2 text-xs text-[#534E63] dark:text-[#A6A0BA]">
-                          {copy.categoryLabels[activeProject.category]}
-                        </span>
-                      </div>
-                    )}
-                  </motion.div>
-
-                  {/* Measured contrast scrim */}
-                  <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-[#0B0A10]/85 via-[#0B0A10]/40 to-transparent flex items-end justify-between gap-4">
-                    <span className="text-xs font-mono tabular-nums text-white/90">
-                      {activeProject.year}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white group-hover:text-[#D5BCFF] transition-colors">
-                      <span>{copy.inspect}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                    </span>
-                  </div>
-                </motion.button>
-              </AnimatePresence>
-            </div>
-
-            {/* Right Editorial Dossier */}
-            <div className="lg:col-span-6 p-6 sm:p-10 flex flex-col justify-between overflow-hidden">
-              <AnimatePresence mode="wait" custom={direction}>
-                <motion.div
-                  key={activeProject.id}
-                  custom={direction}
-                  variants={contentSlideVariants}
-                  initial="enter"
-                  animate="center"
-                  exit="exit"
-                  transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-col justify-between h-full space-y-6"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#716B82] dark:text-[#A6A0BA] mb-3">
-                      <span className="font-medium text-[#5B2C8E] dark:text-[#C09BFF]">
-                        {copy.categoryLabels[activeProject.category]}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{activeProject.client}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">{activeProject.year}</span>
-                    </div>
-
-                    <h3
-                      className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#12101B] dark:text-[#F6F4FA]"
-                      style={{ textWrap: 'balance' }}
+                    {/* Interactive Tilt Container on Active Card */}
+                    <motion.div
+                      style={{
+                        rotateX: isCurrent && !shouldReduceMotion ? cardRotateX : 0,
+                        rotateY: isCurrent && !shouldReduceMotion ? cardRotateY : 0,
+                        transformStyle: 'preserve-3d',
+                      }}
+                      className="w-full h-full bg-[#FFFFFF] dark:bg-[#13111C] border border-[#E3DFEC] dark:border-[#282438] rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch"
                     >
-                      {activeProject.title}
-                    </h3>
-
-                    <p className="mt-4 text-sm sm:text-base leading-relaxed text-[#534E63] dark:text-[#A6A0BA]">
-                      {activeProject.summary}
-                    </p>
-
-                    {activeProject.details.length > 0 && (
-                      <ul className="mt-5 space-y-2.5">
-                        {activeProject.details.slice(0, 2).map((detail, dIdx) => (
-                          <li
-                            key={dIdx}
-                            className="flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed text-[#534E63] dark:text-[#D5CEE6]"
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="mt-2 w-1.5 h-1.5 rounded-full bg-[#5B2C8E] dark:bg-[#C09BFF] shrink-0"
+                      {/* Left Visual Stage with Parallax Depth Scrim */}
+                      <div className="lg:col-span-6 relative overflow-hidden bg-[#EFEDF5] dark:bg-[#1A1726] border-b lg:border-b-0 lg:border-r border-[#E3DFEC] dark:border-[#282438] min-h-[260px] sm:min-h-[320px] lg:min-h-full [transform-style:preserve-3d]">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProject(project)}
+                          className="group relative w-full h-full block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#5B2C8E]"
+                        >
+                          {!brokenImages[project.id] ? (
+                            <img
+                              src={project.imageUrl}
+                              alt={project.imageAlt}
+                              referrerPolicy="no-referrer"
+                              onError={() =>
+                                setBrokenImages((prev) => ({
+                                  ...prev,
+                                  [project.id]: true,
+                                }))
+                              }
+                              className="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
                             />
-                            <span>{detail}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-
-                  <div className="space-y-5 pt-4 border-t border-[#E3DFEC] dark:border-[#282438]">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono tabular-nums text-[#12101B] dark:text-[#ECE8F5]">
-                      {activeProject.metrics.map((metric) => (
-                        <div key={metric} className="truncate">
-                          {metric}
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#716B82] dark:text-[#A6A0BA] max-w-sm">
-                        <span className="font-medium text-[#534E63] dark:text-[#D5CEE6]">
-                          {copy.focusLabel}
-                        </span>
-                        {activeProject.stack.slice(0, 3).map((tech, tIdx, arr) => (
-                          <span key={tech} className="inline-flex items-center gap-2">
-                            <span>{tech}</span>
-                            {tIdx < arr.length - 1 && (
-                              <span aria-hidden="true" className="text-[#CFC8DF] dark:text-[#3E3854]">
-                                ·
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-gradient-to-br from-[#EFEDF5] to-[#E3DFEC] dark:from-[#1A1726] dark:to-[#282438] text-center">
+                              <span className="font-display text-xl font-semibold text-[#12101B] dark:text-[#F6F4FA]">
+                                {project.title}
                               </span>
-                            )}
-                          </span>
-                        ))}
+                              <span className="mt-2 text-xs text-[#534E63] dark:text-[#A6A0BA]">
+                                {copy.categoryLabels[project.category]}
+                              </span>
+                            </div>
+                          )}
+
+                          {/* Atmospheric Depth Scrim */}
+                          <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-[#0B0A10]/90 via-[#0B0A10]/45 to-transparent flex items-end justify-between gap-4">
+                            <span className="text-xs font-mono tabular-nums text-white/95 px-2.5 py-1 rounded bg-[#0B0A10]/60 backdrop-blur-xs border border-white/10">
+                              {project.year}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white px-3 py-1.5 rounded-lg bg-[#5B2C8E]/80 dark:bg-[#7340B0]/80 backdrop-blur-xs group-hover:bg-[#5B2C8E] transition-colors">
+                              <span>{copy.inspect}</span>
+                              <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                            </span>
+                          </div>
+                        </button>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => setSelectedProject(activeProject)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-[#5B2C8E] hover:bg-[#482173] dark:bg-[#7340B0] dark:hover:bg-[#834EC2] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#5B2C8E]"
-                      >
-                        <span>{copy.inspect}</span>
-                        <ArrowUpRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-            </div>
-          </motion.div>
+                      {/* Right Editorial Dossier Panel */}
+                      <div className="lg:col-span-6 p-6 sm:p-8 lg:p-10 flex flex-col justify-between overflow-hidden">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#716B82] dark:text-[#A6A0BA] mb-3">
+                            <span className="font-semibold text-[#5B2C8E] dark:text-[#C09BFF]">
+                              {copy.categoryLabels[project.category]}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate max-w-[200px]">{project.client}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono tabular-nums">{project.year}</span>
+                          </div>
 
-          {/* Slide Navigation Dock */}
-          <div className="px-6 sm:px-8 py-4 border-t border-[#E3DFEC] dark:border-[#282438] bg-[#F7F6FA] dark:bg-[#1A1726] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            {/* Clickable Slide Selectors */}
-            <div className="flex items-center gap-4 overflow-x-auto pb-1 sm:pb-0">
+                          <h3
+                            className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#12101B] dark:text-[#F6F4FA] leading-tight"
+                            style={{ textWrap: 'balance' }}
+                          >
+                            {project.title}
+                          </h3>
+
+                          <p className="mt-3.5 text-sm sm:text-base leading-relaxed text-[#534E63] dark:text-[#A6A0BA]">
+                            {project.summary}
+                          </p>
+
+                          {project.details.length > 0 && (
+                            <ul className="mt-4 space-y-2">
+                              {project.details.slice(0, 2).map((detail, dIdx) => (
+                                <li
+                                  key={dIdx}
+                                  className="flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed text-[#534E63] dark:text-[#D5CEE6]"
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#5B2C8E] dark:bg-[#C09BFF] shrink-0"
+                                  />
+                                  <span>{detail}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+
+                        {/* Bottom Specifications & Actions */}
+                        <div className="space-y-4 pt-4 border-t border-[#E3DFEC] dark:border-[#282438] mt-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-mono tabular-nums text-[#12101B] dark:text-[#ECE8F5]">
+                            {project.metrics.map((metric) => (
+                              <div
+                                key={metric}
+                                className="px-2.5 py-1 rounded bg-[#EFEDF5] dark:bg-[#1A1726] border border-[#E3DFEC] dark:border-[#282438] truncate text-center sm:text-left"
+                              >
+                                {metric}
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-4">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#716B82] dark:text-[#A6A0BA]">
+                              <span className="font-medium text-[#534E63] dark:text-[#D5CEE6]">
+                                {copy.focusLabel}
+                              </span>
+                              {project.stack.slice(0, 3).map((tech, tIdx, arr) => (
+                                <span key={tech} className="inline-flex items-center gap-1.5">
+                                  <span>{tech}</span>
+                                  {tIdx < arr.length - 1 && (
+                                    <span aria-hidden="true" className="text-[#CFC8DF] dark:text-[#3E3854]">
+                                      ·
+                                    </span>
+                                  )}
+                                </span>
+                              ))}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => setSelectedProject(project)}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-[#5B2C8E] hover:bg-[#482173] dark:bg-[#7340B0] dark:hover:bg-[#834EC2] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#5B2C8E]"
+                            >
+                              <span>{copy.inspect}</span>
+                              <ArrowUpRight className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </motion.div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Interactive Slide Navigation Dock & Orbital Progress Bar */}
+          <div className="mt-6 pt-4 border-t border-[#E3DFEC] dark:border-[#282438] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            {/* Clickable Slide Tabs */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
               {projects.map((proj, idx) => {
-                const isSelected = idx === safeIndex;
+                const isSelected = idx === activeIndex;
                 return (
                   <button
                     key={proj.id}
                     type="button"
-                    onClick={() => goToSlide(idx)}
+                    onClick={() => scrollToSlide(idx)}
                     aria-current={isSelected ? 'true' : undefined}
-                    className={`relative py-1.5 text-left text-xs transition-colors duration-150 whitespace-nowrap shrink-0 max-w-[220px] truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E] rounded-sm ${
+                    className={`relative px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 whitespace-nowrap shrink-0 border ${
                       isSelected
-                        ? 'text-[#12101B] dark:text-[#F6F4FA] font-semibold'
-                        : 'text-[#716B82] dark:text-[#A6A0BA] hover:text-[#12101B] dark:hover:text-[#F6F4FA]'
+                        ? 'bg-[#5B2C8E] text-white border-[#5B2C8E] dark:bg-[#7340B0] dark:border-[#7340B0] shadow-sm'
+                        : 'bg-[#FFFFFF] dark:bg-[#13111C] text-[#534E63] dark:text-[#A6A0BA] border-[#E3DFEC] dark:border-[#282438] hover:border-[#5B2C8E]/40 dark:hover:border-[#C09BFF]/40'
                     }`}
                   >
-                    <span className="truncate">{proj.title.split(' — ')[0]}</span>
-                    {isSelected && (
-                      <motion.span
-                        layoutId="works-slide-underline"
-                        transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-                        className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#5B2C8E] dark:bg-[#9D6BFF] rounded-full"
-                      />
-                    )}
+                    <span>{proj.title.split(' — ')[0]}</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Progress Counter + Arrow Controls */}
+            {/* Progress Gauge + Navigation Controls */}
             <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
               <span className="text-xs font-mono tabular-nums text-[#534E63] dark:text-[#A6A0BA]">
-                {safeIndex + 1} / {totalSlides}
+                {activeIndex + 1} / {totalSlides}
               </span>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handlePrev}
-                  disabled={totalSlides <= 1}
+                  disabled={activeIndex <= 0}
                   aria-label={copy.prevSlide}
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#E3DFEC] dark:border-[#282438] bg-[#FFFFFF] dark:bg-[#13111C] text-[#12101B] dark:text-[#F6F4FA] hover:border-[#5B2C8E]/50 hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] disabled:opacity-40 disabled:pointer-events-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E]"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E3DFEC] dark:border-[#282438] bg-[#FFFFFF] dark:bg-[#13111C] text-[#12101B] dark:text-[#F6F4FA] hover:border-[#5B2C8E]/50 hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] disabled:opacity-30 disabled:pointer-events-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E]"
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
                   onClick={handleNext}
-                  disabled={totalSlides <= 1}
+                  disabled={activeIndex >= totalSlides - 1}
                   aria-label={copy.nextSlide}
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#E3DFEC] dark:border-[#282438] bg-[#FFFFFF] dark:bg-[#13111C] text-[#12101B] dark:text-[#F6F4FA] hover:border-[#5B2C8E]/50 hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] disabled:opacity-40 disabled:pointer-events-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E]"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E3DFEC] dark:border-[#282438] bg-[#FFFFFF] dark:bg-[#13111C] text-[#12101B] dark:text-[#F6F4FA] hover:border-[#5B2C8E]/50 hover:text-[#5B2C8E] dark:hover:text-[#C09BFF] disabled:opacity-30 disabled:pointer-events-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E]"
                 >
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
 
       {/* Case Study Modal */}
@@ -396,7 +442,7 @@ export function SelectedWorks({ projects, copy }: SelectedWorksProps) {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={() => setSelectedProject(null)}
-            className="fixed inset-0 z-50 bg-[#0B0A10]/65 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+            className="fixed inset-0 z-50 bg-[#0B0A10]/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
             role="dialog"
             aria-modal="true"
             aria-labelledby="case-study-title"
@@ -407,11 +453,11 @@ export function SelectedWorks({ projects, copy }: SelectedWorksProps) {
               exit={{ opacity: 0, y: 12, scale: 0.98 }}
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-3xl bg-[#FFFFFF] dark:bg-[#13111C] border border-[#E3DFEC] dark:border-[#282438] rounded-2xl overflow-hidden shadow-xl my-auto"
+              className="w-full max-w-3xl bg-[#FFFFFF] dark:bg-[#13111C] border border-[#E3DFEC] dark:border-[#282438] rounded-2xl overflow-hidden shadow-2xl my-auto"
             >
               <div className="px-6 py-4 border-b border-[#E3DFEC] dark:border-[#282438] flex items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#716B82] dark:text-[#A6A0BA]">
-                  <span className="font-medium text-[#5B2C8E] dark:text-[#C09BFF]">
+                  <span className="font-semibold text-[#5B2C8E] dark:text-[#C09BFF]">
                     {copy.categoryLabels[selectedProject.category]}
                   </span>
                   <span aria-hidden="true">·</span>
@@ -423,7 +469,7 @@ export function SelectedWorks({ projects, copy }: SelectedWorksProps) {
                   type="button"
                   onClick={() => setSelectedProject(null)}
                   aria-label={copy.closeModal}
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-[#534E63] dark:text-[#A6A0BA] hover:text-[#12101B] dark:hover:text-[#F6F4FA] hover:bg-[#EFEDF5] dark:hover:bg-[#1A1726] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E]"
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-[#534E63] dark:text-[#A6A0BA] hover:text-[#12101B] dark:hover:text-[#F6F4FA] hover:bg-[#EFEDF5] dark:hover:bg-[#1A1726] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5B2C8E]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -458,7 +504,7 @@ export function SelectedWorks({ projects, copy }: SelectedWorksProps) {
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-5 border-y border-[#E3DFEC] dark:border-[#282438]">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 py-4 border-y border-[#E3DFEC] dark:border-[#282438]">
                     {selectedProject.metrics.map((metric) => (
                       <div
                         key={metric}

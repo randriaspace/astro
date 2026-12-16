@@ -16,7 +16,7 @@ interface CapabilitiesMatrixProps {
 
 function getSkillGroupIcon(id: string) {
   if (id === 'skill-astro-tools') return ThinRoundedTelescope;
-  if (id === 'skill-leadership') return ThinRoundedUsers;
+  if (id === 'skill-personality') return ThinRoundedSparkles;
   return ThinRoundedCpu;
 }
 
